@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>新春快乐 · 星光熠熠</title>
+  <style>
+    /* 全局重置 & 基础 —— 两套方案（手机/电脑）统一使用响应式设计，细微调整 */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      position: relative;
+      background-color: #0a0c14;  /* 深色底，后续可替换为背景图片 */
+      font-family: 'Trebuchet MS', 'Segoe UI', '华文楷体', 'Microsoft YaHei', cursive, sans-serif;
+    }
+
+   
+    .bg-image {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: transparent;  /* 无图片时透明，露出下方黑色（或星星） */
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      z-index: 0;
+    
+    }
+
+    /* 星光canvas层：透明背景，只画星星，位于背景图片之上 */
+    #starCanvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      pointer-events: none;   /* 让鼠标/触摸穿透，便于点击音乐按钮 */
+      z-index: 5;
+    }
+
+    /* 主要内容层：文字、装饰、音乐控件均在此之上 */
+    .content {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 1.5rem;
+      color: white;
+      text-shadow: 0 0 20px rgba(255, 215, 0, 0.8), 0 0 40px rgba(255, 69, 0, 0.6);
+      pointer-events: none;   /* 让点击穿透到按钮？不，按钮需要点击，所以内部按钮要恢复 */
+    }
+
+    /* 让标题区域可以显示，但点击仍可穿透到按钮（按钮在absolute区域）—— 但音乐按钮独立处理 */
+    .content h1, .content p {
+      pointer-events: none;
+      user-select: none;
+    }
+
+    /* 大标题：各位，新年快乐！ */
+    .greeting {
+      font-size: clamp(3rem, 8vw, 9rem);
+      font-weight: 900;
+      line-height: 1.2;
+      letter-spacing: 0.1em;
+      margin-bottom: 0.3rem;
+      background: linear-gradient(135deg, #fff9c4, #ffe082, #ffb74d, #ff8a65, #ff5252);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-shadow: 0 0 30px #ff3d00, 0 0 60px #ffaa00, 0 0 90px #ffd700;
+      animation: glowPulse 3s infinite ease-in-out, float 5s infinite alternate;
+      transform-origin: center;
+      white-space: nowrap;
+    }
+
+    /* 手机屏下可能“各位，新年快乐！”太长，允许换行 */
+    @media (max-width: 600px) {
+      .greeting {
+        white-space: normal;
+        word-break: keep-all;
+        font-size: clamp(3.5rem, 12vw, 6rem);
+      }
+    }
+
+    /* 副标题 / 春节元素 */
+    .sub {
+      font-size: clamp(1.4rem, 5vw, 2.8rem);
+      font-weight: 400;
+      color: #fffbe3;
+      text-shadow: 0 0 20px gold, 0 0 40px #f57c00;
+      margin-top: 0.8rem;
+      letter-spacing: 0.3rem;
+      background: rgba(0,0,0,0.2);
+      backdrop-filter: blur(2px);
+      padding: 0.3rem 1.8rem;
+      border-radius: 60px;
+      display: inline-block;
+      border: 1px solid rgba(255,215,0,0.3);
+      animation: fadeSub 2.5s infinite alternate;
+    }
+
+    /* 额外祝福语（自由发挥） */
+    .extra {
+      margin-top: 2rem;
+      font-size: clamp(1rem, 3vw, 1.6rem);
+      color: #ffe7b0;
+      display: flex;
+      gap: 2rem;
+      flex-wrap: wrap;
+      justify-content: center;
+      background: rgba(0,0,0,0.2);
+      backdrop-filter: blur(4px);
+      padding: 0.8rem 2rem;
+      border-radius: 40px;
+      border: 1px solid #ffc857;
+    }
+    .extra span {
+      animation: sparkle 2s infinite;
+    }
+
+    /* 音乐控制按钮 —— 可点击，不受pointer-events影响 */
+    .music-btn {
+      position: fixed;
+      bottom: 25px;
+      right: 25px;
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: rgba(20, 20, 30, 0.7);
+      backdrop-filter: blur(10px);
+      border: 2px solid #ffd966;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 36px;
+      cursor: pointer;
+      z-index: 30;
+      box-shadow: 0 0 25px #ffb347, 0 0 45px #ff6b4a;
+      transition: transform 0.2s, background 0.3s;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      pointer-events: auto;   /* 确保可点击 */
+    }
+
+    .music-btn:active {
+      transform: scale(0.9);
+      background: rgba(255, 215, 0, 0.3);
+    }
+
+    /* 手机端按钮稍小，但保留可触区域 */
+    @media (max-width: 600px) {
+      .music-btn {
+        width: 58px;
+        height: 58px;
+        font-size: 32px;
+        bottom: 18px;
+        right: 18px;
+      }
+    }
+
+    /* 灯笼装饰 (自由发挥，点缀春节气氛) */
+    .lantern-left, .lantern-right {
+      position: fixed;
+      top: 15px;
+      width: 65px;
+      height: 90px;
+      background: radial-gradient(circle at 30% 30%, #f55, #a00);
+      border-radius: 45% 45% 30% 30%;
+      box-shadow: 0 0 30px #ff5e00, inset 0 -5px 10px #ffd966;
+      z-index: 15;
+      pointer-events: none;
+      border: 2px solid gold;
+    }
+    .lantern-left {
+      left: 15px;
+      transform: rotate(5deg);
+    }
+    .lantern-right {
+      right: 15px;
+      transform: rotate(-5deg);
+    }
+    .lantern-left::before, .lantern-right::before {
+      content: "";
+      position: absolute;
+      top: -15px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 12px;
+      height: 20px;
+      background: #c90;
+      border-radius: 20% 20% 0 0;
+      box-shadow: 0 -2px 5px gold;
+    }
+    .lantern-left::after, .lantern-right::after {
+      content: "福";
+      position: absolute;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: #fff6c0;
+      font-size: 28px;
+      font-weight: bold;
+      text-shadow: 0 0 10px darkred;
+    }
+
+    /* 手机隐藏灯笼避免拥挤？也可以保留，但调小。 */
+    @media (max-width: 600px) {
+      .lantern-left, .lantern-right {
+        width: 45px;
+        height: 65px;
+        top: 8px;
+      }
+      .lantern-left::after, .lantern-right::after {
+        font-size: 20px;
+        bottom: 5px;
+      }
+      .lantern-left {
+        left: 5px;
+      }
+      .lantern-right {
+        right: 5px;
+      }
+    }
+
+    /* 动画定义 */
+    @keyframes glowPulse {
+      0% { text-shadow: 0 0 30px #ff3d00, 0 0 60px #ffaa00, 0 0 90px #ffea00; filter: brightness(1); }
+      50% { text-shadow: 0 0 50px #ffaa00, 0 0 100px #ff5100, 0 0 130px #ffeb3b; filter: brightness(1.2); }
+      100% { text-shadow: 0 0 30px #ff3d00, 0 0 60px #ffaa00, 0 0 90px #ffea00; filter: brightness(1); }
+    }
+
+    @keyframes float {
+      from { transform: translateY(0) scale(1); }
+      to { transform: translateY(-15px) scale(1.02); }
+    }
+
+    @keyframes fadeSub {
+      0% { opacity: 0.8; border-color: rgba(255,215,0,0.2); }
+      100% { opacity: 1; border-color: rgba(255,215,0,1); box-shadow: 0 0 25px gold; }
+    }
+
+    @keyframes sparkle {
+      0% { opacity: 0.7; text-shadow: 0 0 5px white; }
+      50% { opacity: 1; text-shadow: 0 0 20px gold, 0 0 40px orange; }
+      100% { opacity: 0.7; text-shadow: 0 0 5px white; }
+    }
+
+    /* 音频标签隐藏 */
+    #bgMusic {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 背景图片层：保留以后添加背景图片用（只需在.bg-image里加上background-image） -->
+  <div class="bg-image" id="bgImage"></div>
+
+  <!-- 星星画布 -->
+  <canvas id="starCanvas"></canvas>
+
+  <!-- 装饰灯笼（左右各一） -->
+  <div class="lantern-left"></div>
+  <div class="lantern-right"></div>
+
+  <!-- 主文字区域 -->
+  <div class="content">
+    <h1 class="greeting">14班各位,新年快乐！</h1>
+    <p class="sub">丙午马年 · 万事顺遂</p>
+    <div class="extra">
+      <span>🏮 岁岁平安 🏮</span>
+      <span>🧧 财源广进 🧧</span>
+      <span>🐴 马到成功 🐴</span>
+    </div>
+  </div>
+
+  <!-- 音乐控制按钮 -->
+  <div class="music-btn" id="musicToggle">🔇</div>
+
+  <!-- 音频元素 -->
+  <audio id="bgMusic" loop preload="auto" crossorigin="anonymous">
+    <source src="music.mp3" type="audio/mpeg">
+    您的浏览器不支持 audio 元素。
+  </audio>
+
+  <script>
+    (function() {
+      // ------- 星星闪烁效果 -------
+      const canvas = document.getElementById('starCanvas');
+      const ctx = canvas.getContext('2d');
+      
+      // 星星数组
+      let stars = [];
+      let starCount = 200; // 初始数量，动态调整
+      let animationFrame;
+      let time = 0;        // 用于闪烁相位的时间因子
+
+      // 设备像素比处理（retina屏幕星星更细腻）
+      let dpr = window.devicePixelRatio || 1;
+
+      // 初始化/重新生成星星 (基于当前画布物理尺寸)
+      function initStars(width, height) {
+        // 根据面积动态调整星星数量，保持密度适中 (每8000平方像素一个星星)
+        const area = width * height;
+        let baseCount = Math.floor(area / 8000);
+        starCount = Math.min(400, Math.max(100, baseCount)); // 范围100～400
+
+        stars = [];
+        for (let i = 0; i < starCount; i++) {
+          // 随机位置 (物理像素精确)
+          const x = Math.random() * width;
+          const y = Math.random() * height;
+          // 半径 1.2 ~ 4.5 物理像素 (随dpr略有变化但无妨)
+          const baseRadius = 1.2 + Math.random() * 3.3;
+          // 频率 0.4 ~ 2.2 用于闪烁速度
+          const freq = 0.4 + Math.random() * 1.8;
+          // 相位 0~2PI
+          const phase = Math.random() * Math.PI * 2;
+          // 颜色倾向: 大部分白，部分暖黄，少许淡蓝 (增加层次)
+          let color;
+          const rand = Math.random();
+          if (rand < 0.7) {
+            color = { r: 255, g: 255, b: 255 }; // 纯白
+          } else if (rand < 0.9) {
+            color = { r: 255, g: 240, b: 180 }; // 暖黄
+          } else {
+            color = { r: 200, g: 220, b: 255 }; // 淡蓝
+          }
+          stars.push({
+            x, y,
+            baseRadius,
+            freq,
+            phase,
+            color
+          });
+        }
+      }
+
+      // 调整画布尺寸并重置星星
+      function resizeCanvasAndStars() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+
+        // 设置canvas物理像素尺寸（考虑dpr）
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+
+        // 设置CSS尺寸
+        canvas.style.width = w + 'px';
+        canvas.style.height = h + 'px';
+
+        // 重新生成星星 (使用物理尺寸坐标)
+        initStars(canvas.width, canvas.height);
+
+        // 立即绘制一帧
+        drawStars();
+      }
+
+      // 绘制星星 (依据当前时间和星星属性)
+      function drawStars() {
+        if (!ctx) return;
+        const w = canvas.width;
+        const h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+
+        // 时间因子，使闪烁连续
+        const now = performance.now() / 300;  // 控制变化速度
+
+        for (let s of stars) {
+          // 计算亮度：使用正弦波 范围 0.35 ~ 1
+          const brightness = 0.35 + 0.65 * (Math.sin(now * s.freq + s.phase) * 0.5 + 0.5);
+          // 略微随亮度改变半径 (闪亮时稍微变大)
+          const radius = s.baseRadius * (0.9 + 0.2 * Math.sin(now * s.freq * 1.5 + s.phase));
+
+          // 应用颜色与透明度
+          const { r, g, b } = s.color;
+          ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${brightness})`;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, radius, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 偶尔加一点光晕 (大星星)
+          if (s.baseRadius > 3.0 && brightness > 0.8) {
+            ctx.shadowColor = `rgba(255, 255, 200, ${brightness * 0.6})`;
+            ctx.shadowBlur = 10;
+            ctx.fill();
+            ctx.shadowBlur = 0; // 重置
+          }
+        }
+      }
+
+      // 动画循环
+      function animateStars() {
+        drawStars();
+        animationFrame = requestAnimationFrame(animateStars);
+      }
+
+      // 监听窗口大小变化 (防抖处理)
+      let resizeTimeout;
+      window.addEventListener('resize', () => {
+        clearTimeout(resizeTimeout);
+        resizeTimeout = setTimeout(() => {
+          // 重新获取dpr，因为可能变了（例如窗口拖到不同屏幕）
+          dpr = window.devicePixelRatio || 1;
+          resizeCanvasAndStars();
+        }, 150);
+      });
+
+      // 初始化
+      resizeCanvasAndStars();
+      animateStars();
+
+      // 清理animation (理论上不需要，但保持良好习惯)
+      window.addEventListener('beforeunload', () => {
+        if (animationFrame) cancelAnimationFrame(animationFrame);
+      });
+
+      // ------- 音乐播放功能 -------
+      const audio = document.getElementById('bgMusic');
+      const musicBtn = document.getElementById('musicToggle');
+
+      // 状态标记
+      let userInteracted = false;   // 是否已经有过交互(点击按钮)
+      let isPlaying = false;
+
+      // 更新按钮图标
+      function updateBtnIcon() {
+        if (audio.paused) {
+          musicBtn.textContent = '🔇';
+          isPlaying = false;
+        } else {
+          musicBtn.textContent = '🔊';
+          isPlaying = true;
+        }
+      }
+
+      // 尝试自动播放 (一打开网页就尝试)
+      function attemptAutoPlay() {
+        audio.play().then(() => {
+          // 自动播放成功
+          updateBtnIcon();
+        }).catch(err => {
+          console.log('自动播放被阻止，等待用户点击按钮', err);
+          // 保持图标为🔇，等待用户交互
+          updateBtnIcon();
+        });
+      }
+
+      // 播放/暂停切换
+      function togglePlay() {
+        if (audio.paused) {
+          audio.play().then(() => {
+            updateBtnIcon();
+          }).catch(e => {
+            console.warn('播放失败:', e);
+            // 降级: 可能是格式不支持？保留图标
+          });
+        } else {
+          audio.pause();
+          updateBtnIcon();
+        }
+      }
+
+      // 监听audio事件，确保图标同步
+      audio.addEventListener('play', updateBtnIcon);
+      audio.addEventListener('pause', updateBtnIcon);
+      audio.addEventListener('ended', updateBtnIcon); // loop不会触发ended，但保留
+
+      // 点击按钮切换
+      musicBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        togglePlay();
+      });
+
+      // 启动自动播放
+      attemptAutoPlay();
+
+    })();
+  </script>
+
+</body>
+</html>
